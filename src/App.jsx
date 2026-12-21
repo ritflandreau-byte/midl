@@ -13,7 +13,7 @@ const MAX_MINUTES = 180;
 const ISO_LIMIT = 60; // Geoapify isolines allow at most 60 minutes; longer trips use a rough estimate
 // Rough straight-line speeds (mph) that allow for winding roads, used only for trips over 60 min.
 const EST_MPH = { drive: 40, bicycle: 9, walk: 2.8 };
-const MAX_CANDIDATES = 60; // restaurants closest to the middle that get exact travel times
+const MAX_CANDIDATES = 25; // restaurants closest to the middle that get exact travel times
 const MODES = [
   { id: "drive", label: "Drive" },
   { id: "bicycle", label: "Bike" },
@@ -405,8 +405,13 @@ export default function App() {
 
   useEffect(() => {
     map.current = L.map(mapEl.current).setView([42.75, -71.4], 8);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "© OpenStreetMap contributors",
+    // Geoapify tiles, fetched through our own server (api/tiles.js) so the key stays private.
+    L.tileLayer("/api/tiles?z={z}&x={x}&y={y}", {
+      maxZoom: 20,
+      attribution:
+        'Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Geoapify</a> | ' +
+        '<a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> ' +
+        '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> contributors',
     }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     foodLayer.current = L.layerGroup().addTo(map.current);
