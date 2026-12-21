@@ -4,8 +4,8 @@ import * as turf from "@turf/turf";
 import logo from "./midl-logo.png";
 import logoDark from "./midl-logo-dark.png";
 
-const KEY = import.meta.env.VITE_GEOAPIFY_KEY;
-const API = "https://api.geoapify.com/v1";
+// All Geoapify calls go through our own server (api/geo.js), which holds the key.
+const API = "/api/geo";
 const COLORS = ["#2B6CB0", "#D9822B", "#7B4FB5", "#C2347F", "#2A8C99"];
 const BOTH = "#1F9D6B";
 const MAX_PEOPLE = 5;
@@ -182,9 +182,9 @@ function popupEl(r) {
 /* ---------- Geoapify calls ---------- */
 
 async function geocode(text) {
-  const url = `${API}/geocode/search?text=${encodeURIComponent(text)}&limit=1&apiKey=${KEY}`;
+  const url = `${API}?type=geocode&text=${encodeURIComponent(text)}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error("Address lookup failed. Check your API key.");
+  if (!res.ok) throw new Error("Address lookup failed. Try again in a moment.");
   const data = await res.json();
   const hit = data.features?.[0];
   if (!hit) throw new Error(`Couldn't find "${text}". Try adding a city or state.`);
@@ -192,7 +192,7 @@ async function geocode(text) {
 }
 
 async function suggest(text, near) {
-  const url = `${API}/geocode/autocomplete?text=${encodeURIComponent(text)}&limit=5&bias=proximity:${near.lng},${near.lat}&apiKey=${KEY}`;
+  const url = `${API}?type=autocomplete&text=${encodeURIComponent(text)}&lat=${near.lat}&lon=${near.lng}`;
   const res = await fetch(url);
   if (!res.ok) return [];
   const data = await res.json();
@@ -210,9 +210,9 @@ function estimateZone(point, mode, minutes) {
 }
 
 async function isochrone(point, mode, minutes) {
-  const url = `${API}/isoline?lat=${point.lat}&lon=${point.lng}&type=time&mode=${mode}&range=${minutes * 60}&apiKey=${KEY}`;
+  const url = `${API}?type=isoline&lat=${point.lat}&lon=${point.lng}&mode=${mode}&minutes=${minutes}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error("Travel-time lookup failed. Check your API key or try a shorter time.");
+  if (!res.ok) throw new Error("Travel-time lookup failed. Try again or try a shorter time.");
   const data = await res.json();
   return data.features[0];
 }
@@ -223,9 +223,8 @@ async function fetchRestaurants(overlap) {
   const [minX, minY, maxX, maxY] = turf.bbox(overlap);
   const c = turf.centroid(overlap).geometry.coordinates;
   const url =
-    `https://api.geoapify.com/v2/places?categories=catering.restaurant` +
-    `&filter=rect:${minX},${minY},${maxX},${maxY}` +
-    `&bias=proximity:${c[0]},${c[1]}&limit=200&apiKey=${KEY}`;
+    `${API}?type=places&rect=${minX},${minY},${maxX},${maxY}` +
+    `&lat=${c[1]}&lon=${c[0]}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Restaurant lookup failed (error ${res.status}).`);
   const data = await res.json();
@@ -256,7 +255,7 @@ async function travelTimes(person, point, targets) {
   const out = [];
   for (let i = 0; i < targets.length; i += 30) {
     const chunk = targets.slice(i, i + 30);
-    const res = await fetch(`${API}/routematrix?apiKey=${KEY}`, {
+    const res = await fetch(`${API}?type=routematrix`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -481,7 +480,6 @@ export default function App() {
   }, [selected, visible, theme]);
 
   async function run(list) {
-    if (!KEY) return setStatus({ kind: "error", message: "Missing API key. Add VITE_GEOAPIFY_KEY to your .env file." });
     if (list.some((p) => !p.text.trim()))
       return setStatus({ kind: "error", message: "Fill in every location, or remove the empty ones." });
     setStatus({ kind: "loading" });
